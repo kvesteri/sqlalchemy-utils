@@ -17,6 +17,45 @@ from sqlalchemy_utils.types import pg_composite
 from sqlalchemy_utils.types.range import intervals
 
 
+@pytest.fixture
+def unrelated_postgresql_composite(monkeypatch):
+    monkeypatch.setattr(pg_composite, 'registered_composites', {})
+    listeners = [
+        (sa.MetaData, 'before_create', pg_composite.before_create),
+        (sa.MetaData, 'after_drop', pg_composite.after_drop),
+    ]
+    missing_listeners = [
+        listener for listener in listeners if not sa.event.contains(*listener)
+    ]
+
+    metadata = sa.MetaData()
+    try:
+        composite = CompositeType('money_type', [sa.Column('amount', sa.Integer)])
+        sa.Table('account', metadata, sa.Column('balance', composite))
+        yield
+    finally:
+        for listener in missing_listeners:
+            if sa.event.contains(*listener):
+                sa.event.remove(*listener)
+
+
+@pytest.mark.usefixtures('unrelated_postgresql_composite')
+@pytest.mark.parametrize('operation', ['create_all', 'drop_all'])
+def test_unrelated_sqlite_metadata_ddl(engine, request, operation):
+    request.addfinalizer(engine.dispose)
+    metadata = sa.MetaData()
+    table = sa.Table('example', metadata, sa.Column('id', sa.Integer, primary_key=True))
+
+    if operation == 'create_all':
+        metadata.create_all(engine)
+        assert sa.inspect(engine).has_table(table.name)
+    else:
+        # Seed the table without firing metadata-level create events.
+        table.create(engine)
+        metadata.drop_all(engine)
+        assert not sa.inspect(engine).has_table(table.name)
+
+
 @pytest.mark.usefixtures('postgresql_dsn')
 class TestCompositeTypeWithRegularTypes:
 
