@@ -290,12 +290,16 @@ def get_driver_connection(connection):
 
 
 def before_create(target, connection, **kw):
+    if connection.dialect.name != 'postgresql':
+        return
     for name, composite in registered_composites.items():
         composite.create(connection, checkfirst=True)
         register_psycopg2_composite(get_driver_connection(connection), composite)
 
 
 def after_drop(target, connection, **kw):
+    if connection.dialect.name != 'postgresql':
+        return
     for name, composite in registered_composites.items():
         composite.drop(connection, checkfirst=True)
 
