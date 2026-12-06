@@ -64,6 +64,19 @@ class TestArrowDateTimeType:
         compiled = str(clause.compile(compile_kwargs={"literal_binds": True}))
         assert compiled == "article.created_at > '2015-01-01 00:00:00'"
 
+    def test_literal_binds_with_dialect(self, session, Article):
+        value = arrow.arrow.get(datetime(2015, 1, 1, tzinfo=tz.UTC))
+        stmt = sa.select(
+            sa.case((Article.created_at == value, 1), else_=0)
+        )
+        compiled = str(
+            stmt.compile(
+                dialect=session.get_bind().dialect,
+                compile_kwargs={'literal_binds': True},
+            )
+        )
+        assert "'2015-01-01 00:00:00.000000'" in compiled
+
     @pytest.mark.usefixtures('postgresql_dsn')
     def test_timezone(self, session, Article):
         timezone = tz.gettz('Europe/Stockholm')
