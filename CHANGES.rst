@@ -3,6 +3,11 @@ Changelog
 
 Here you can see the full list of changes between each SQLAlchemy-Utils release.
 
+Unreleased
+^^^^^^^^^^
+
+- Recalculate an ``@aggregated`` value for the previous parent when a foreign key is set to ``NULL`` or moved to another parent. (#735)
+
 0.43.0 (2026-10-09)
 ^^^^^^^^^^^^^^^^^^^
 
