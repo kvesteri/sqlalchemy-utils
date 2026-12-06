@@ -45,7 +45,11 @@ class EnrichedDateTimeType(types.TypeDecorator, ScalarCoercible):
         return self.dt_object.process_result_value(self.impl, value, dialect)
 
     def process_literal_param(self, value, dialect):
-        return value
+        # Dialects render literals with their datetime processors. Those
+        # processors accept datetime objects, not Arrow or Pendulum values.
+        # Returning the original value compiles with the default dialect and
+        # fails when a real dialect is combined with literal_binds.
+        return self.process_bind_param(value, dialect)
 
     @property
     def python_type(self):

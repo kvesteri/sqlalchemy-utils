@@ -3,6 +3,11 @@ Changelog
 
 Here you can see the full list of changes between each SQLAlchemy-Utils release.
 
+Unreleased
+^^^^^^^^^^
+
+- Compile ``ArrowType`` literals when a statement is given both a dialect and ``literal_binds``. (#798)
+
 0.43.0 (2026-10-09)
 ^^^^^^^^^^^^^^^^^^^
 
