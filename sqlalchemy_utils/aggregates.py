@@ -368,6 +368,7 @@ import sqlalchemy as sa
 import sqlalchemy.event
 import sqlalchemy.orm
 from sqlalchemy.ext.declarative import declared_attr
+from sqlalchemy.orm.base import LoaderCallableStatus
 from sqlalchemy.sql.functions import _FunctionGenerator
 
 from .functions.orm import get_column_key
@@ -396,23 +397,58 @@ class AggregatedAttribute(declared_attr):
         return desc.column
 
 
+def _is_foreign_key_value(value):
+    return value is not None and not isinstance(value, LoaderCallableStatus)
+
+
+def _foreign_key_values(obj, key):
+    """Current foreign key plus the value it replaced.
+
+    Clearing the key leaves ``None`` on the object. The aggregate has to
+    target the parent that key pointed at before the change, because
+    ``column IN (NULL)`` matches no row.
+    """
+    try:
+        current = getattr(obj, key)
+    except sa.orm.exc.ObjectDeletedError:
+        return []
+
+    values = []
+    if _is_foreign_key_value(current):
+        values.append(current)
+
+    try:
+        deleted = sa.inspect(obj).attrs[key].history.deleted
+    except sa.orm.exc.ObjectDeletedError:
+        return values
+
+    for previous in deleted:
+        if _is_foreign_key_value(previous) and previous not in values:
+            values.append(previous)
+    return values
+
+
+def _fetched_column_key(prop):
+    pairs = prop.local_remote_pairs
+    if prop.secondary is not None:
+        fetched_column = pairs[1][0]
+    else:
+        fetched_column = pairs[0][1]
+    return get_column_key(prop.mapper, fetched_column)
+
+
 def local_condition(prop, objects):
     pairs = prop.local_remote_pairs
     if prop.secondary is not None:
         parent_column = pairs[1][0]
-        fetched_column = pairs[1][0]
     else:
         parent_column = pairs[0][0]
-        fetched_column = pairs[0][1]
 
-    key = get_column_key(prop.mapper, fetched_column)
+    key = _fetched_column_key(prop)
 
     values = []
     for obj in objects:
-        try:
-            values.append(getattr(obj, key))
-        except sa.orm.exc.ObjectDeletedError:
-            pass
+        values.extend(_foreign_key_values(obj, key))
 
     if values:
         return parent_column.in_(values)
@@ -477,12 +513,36 @@ class AggregatedValue:
                 )
 
 
+def _keep_previous_foreign_key(target, value, oldvalue, initiator):
+    """Request the previous foreign key when an attribute is set.
+
+    The listener itself does not store anything. ``active_history=True``
+    makes SQLAlchemy load an expired value before replacing it, so
+    ``history.deleted`` still has the parent key at flush time.
+    """
+
+
 class AggregationManager:
     def __init__(self):
+        self._history_attrs = set()
         self.reset()
 
     def reset(self):
+        for attr in self._history_attrs:
+            sa.event.remove(attr, 'set', _keep_previous_foreign_key)
+        self._history_attrs.clear()
         self.generator_registry = defaultdict(list)
+
+    def _listen_for_previous_foreign_key(self, prop):
+        try:
+            key = _fetched_column_key(prop)
+            attr = getattr(prop.mapper.class_, key)
+        except (sa.orm.exc.UnmappedColumnError, AttributeError):
+            return
+        if attr in self._history_attrs:
+            return
+        sa.event.listen(attr, 'set', _keep_previous_foreign_key, active_history=True)
+        self._history_attrs.add(attr)
 
     def register_listeners(self):
         sa.event.listen(
@@ -500,6 +560,11 @@ class AggregationManager:
                 )
                 key = value.relationships[0].mapper.class_
                 self.generator_registry[key].append(value)
+                if len(value.relationships) == 1:
+                    condition_property = value.relationships[-1].property
+                else:
+                    condition_property = value.relationships[0].property
+                self._listen_for_previous_foreign_key(condition_property)
 
     def construct_aggregate_queries(self, session, ctx):
         object_dict = defaultdict(list)
