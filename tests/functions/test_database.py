@@ -40,6 +40,18 @@ class TestDatabaseSQLiteFile(DatabaseTest):
         self.test_create_and_drop(dsn)
 
 
+class TestDatabaseSQLiteURI:
+    def test_create_exists_and_drop_with_uri(self, tmp_path):
+        path = tmp_path / 'uri.sqlite'
+        dsn = 'sqlite:///file:{}?uri=true'.format(path)
+        assert not database_exists(dsn)
+        create_database(dsn)
+        assert database_exists(dsn)
+        drop_database(dsn)
+        assert not database_exists(dsn)
+        assert not path.exists()
+
+
 @pytest.mark.skipif('pymysql is None')
 @pytest.mark.usefixtures('mysql_dsn')
 class TestDatabaseMySQL(DatabaseTest):

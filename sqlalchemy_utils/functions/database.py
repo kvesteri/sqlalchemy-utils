@@ -1,6 +1,7 @@
 import itertools
 import os
 from collections.abc import Mapping, Sequence
+from urllib.parse import unquote, urlparse
 
 import sqlalchemy as sa
 from sqlalchemy.engine.url import make_url
@@ -426,6 +427,26 @@ def _get_scalar_result(engine, sql):
         return conn.scalar(sql)
 
 
+def _sqlite_database_path(database):
+    """Return the filesystem path for a SQLite database name.
+
+    Handles plain paths as well as SQLite URI filenames such as
+    ``file:/tmp/db.sqlite`` or ``file:relative.db`` (used with
+    ``?uri=true``). Returns ``None`` for in-memory databases.
+    """
+    if database == ':memory:':
+        return None
+    if database.startswith('file:'):
+        parsed = urlparse(database)
+        # urlparse puts 'file:/tmp/x' path in .path and
+        # 'file:relative.db' in .path as well; 'file::memory:' likewise.
+        path = unquote(parsed.path)
+        if path in (':memory:', '/:memory:'):
+            return None
+        return path
+    return database
+
+
 def _sqlite_file_exists(database):
     if not os.path.isfile(database) or os.path.getsize(database) < 100:
         return False
@@ -486,7 +507,8 @@ def database_exists(url):
             url = _set_url_database(url, database=None)
             engine = sa.create_engine(url)
             if database:
-                return database == ':memory:' or _sqlite_file_exists(database)
+                path = _sqlite_database_path(database)
+                return path is None or _sqlite_file_exists(path)
             else:
                 # The default SQLAlchemy database is in memory, and :memory: is
                 # not required, thus we should support that use case.
@@ -625,9 +647,10 @@ def drop_database(url):
     else:
         engine = sa.create_engine(url)
 
-    if dialect_name == 'sqlite' and database != ':memory:':
-        if database:
-            os.remove(database)
+    if dialect_name == 'sqlite':
+        path = _sqlite_database_path(database) if database else None
+        if path is not None:
+            os.remove(path)
     else:
         with engine.begin() as conn:
             text = f'DROP DATABASE {quote(conn, database)}'
