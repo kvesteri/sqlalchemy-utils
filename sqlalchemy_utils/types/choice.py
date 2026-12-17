@@ -138,7 +138,13 @@ class ChoiceType(ScalarCoercible, types.TypeDecorator):
     cache_ok = True
 
     def __init__(self, choices, impl=None):
-        self.choices = tuple(choices) if isinstance(choices, list) else choices
+        # `choices` is part of the statement cache key, so it must be hashable.
+        if isinstance(choices, dict):
+            self.choices = tuple(choices.items())
+        elif isinstance(choices, list):
+            self.choices = tuple(choices)
+        else:
+            self.choices = choices
 
         if Enum is not None and isinstance(choices, type) and issubclass(choices, Enum):
             self.type_impl = EnumTypeImpl(enum_class=choices)

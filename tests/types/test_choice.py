@@ -86,6 +86,30 @@ class TestChoiceType:
         session.execute(query)
 
 
+class TestChoiceTypeWithDictChoices:
+    @pytest.fixture
+    def Ticket(self, Base):
+        class Ticket(Base):
+            __tablename__ = 'ticket'
+            id = sa.Column(sa.Integer, primary_key=True)
+            status = sa.Column(ChoiceType({'draft': 'Draft', 'pub': 'Published'}))
+
+        return Ticket
+
+    @pytest.fixture
+    def init_models(self, Ticket):
+        pass
+
+    def test_filtered_query(self, session, Ticket):
+        session.add_all([Ticket(status='draft'), Ticket(status='pub')])
+        session.commit()
+
+        query = sa.select(Ticket).where(Ticket.status == 'pub')
+        ticket = session.scalars(query).one()
+        assert ticket.status == Choice('pub', 'Published')
+        assert ticket.status.value == 'Published'
+
+
 class TestChoiceTypeWithCustomUnderlyingType:
     def test_init_type(self):
         type_ = ChoiceType([(1, 'something')], impl=sa.Integer)
