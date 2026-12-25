@@ -3,6 +3,11 @@ Changelog
 
 Here you can see the full list of changes between each SQLAlchemy-Utils release.
 
+Unreleased
+^^^^^^^^^^
+
+- Fix ``database_exists`` raising ``UnicodeDecodeError`` on PostgreSQL servers whose error messages are not UTF-8 encoded. (#769)
+
 0.43.0 (2026-10-09)
 ^^^^^^^^^^^^^^^^^^^
 
