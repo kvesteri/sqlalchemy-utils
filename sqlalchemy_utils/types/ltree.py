@@ -65,7 +65,7 @@ class LtreeType(types.Concatenable, types.UserDefinedType, ScalarCoercible):
     def bind_processor(self, dialect):
         def process(value):
             if value:
-                return value.path
+                return value if isinstance(value, str) else value.path
 
         return process
 

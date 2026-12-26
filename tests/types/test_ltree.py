@@ -1,5 +1,6 @@
 import pytest
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
 from sqlalchemy_utils import Ltree, LtreeType
 
@@ -21,6 +22,15 @@ def init_models(Section, connection):
     pass
 
 
+@pytest.mark.parametrize(
+    'value, expected',
+    [('us', 'us'), (Ltree('us'), 'us'), (None, None)],
+)
+def test_bind_processor(value, expected):
+    process = LtreeType().bind_processor(postgresql.dialect())
+    assert process(value) == expected
+
+
 @pytest.mark.usefixtures('postgresql_dsn')
 class TestLTREE:
     def test_saves_path(self, session, Section):
@@ -40,6 +50,14 @@ class TestLTREE:
         clause = Section.path == 'path'
         compiled = str(clause.compile(compile_kwargs={'literal_binds': True}))
         assert compiled == 'section.path = \'path\''
+
+    def test_descendant_of_string(self, session, Section):
+        section = Section(path='us.ca')
+        session.add_all([section, Section(path='ca')])
+        session.commit()
+
+        query = sa.select(Section).where(Section.path.descendant_of('us'))
+        assert session.scalars(query).all() == [section]
 
     def test_compilation(self, Section, session):
         query = sa.select(Section.path)
