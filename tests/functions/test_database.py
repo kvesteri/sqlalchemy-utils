@@ -19,6 +19,41 @@ class DatabaseTest:
         assert not database_exists(dsn)
 
 
+@pytest.mark.parametrize('dialect', ['postgresql', 'mysql', 'mssql'])
+def test_database_exists_binds_database_name_as_parameter(dialect, monkeypatch):
+    payload = "it's'; CREATE TABLE hello (id int); --"
+    url = f'{dialect}://user:pass@localhost/{payload}'
+    captured = []
+    engines = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        captured.append((statement, parameters))
+
+    real_create_engine = sa.create_engine
+
+    def fake_create_engine(*args, **kwargs):
+        engine = real_create_engine('sqlite://')
+        sa.event.listen(engine, 'before_cursor_execute', record)
+        engines.append(engine)
+        return engine
+
+    monkeypatch.setattr(sa, 'create_engine', fake_create_engine)
+
+    try:
+        database_exists(url)
+    except (sa.exc.OperationalError, sa.exc.ProgrammingError):
+        pass
+    finally:
+        for engine in engines:
+            engine.dispose()
+
+    assert captured
+    for statement, parameters in captured:
+        assert payload not in statement
+        assert 'hello' not in statement
+        assert parameters == (payload,)
+
+
 @pytest.mark.usefixtures('sqlite_memory_dsn')
 class TestDatabaseSQLiteMemory:
 
