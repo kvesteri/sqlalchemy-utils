@@ -469,7 +469,10 @@ def database_exists(url):
                 engine = sa.create_engine(url, isolation_level='AUTOCOMMIT')
                 try:
                     return bool(_get_scalar_result(engine, sa.text(text)))
-                except (ProgrammingError, OperationalError):
+                except (ProgrammingError, OperationalError, UnicodeDecodeError):
+                    # psycopg2 raises UnicodeDecodeError instead of
+                    # OperationalError when the server's connection error
+                    # message isn't UTF-8 encoded.
                     pass
             return False
 
