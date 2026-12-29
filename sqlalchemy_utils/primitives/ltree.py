@@ -161,7 +161,7 @@ class Ltree:
         other_parts = [Ltree(other).path.split('.') for other in others]
         parts = self.path.split('.')
         for index, element in enumerate(parts):
-            if any(
+            if (not others and index == len(parts) - 1) or any(
                 other[index] != element
                 or len(other) <= index + 1
                 or len(parts) == index + 1
