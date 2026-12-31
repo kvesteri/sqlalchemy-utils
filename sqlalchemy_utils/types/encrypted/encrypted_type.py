@@ -1,5 +1,6 @@
 import base64
 import datetime
+import decimal
 import json
 import os
 import warnings
@@ -394,6 +395,11 @@ class StringEncryptedType(TypeDecorator, ScalarCoercible):
 
                 elif issubclass(type_, (datetime.date, datetime.time)):
                     value = value.isoformat()
+
+                elif isinstance(value, decimal.Decimal):
+                    # The engines would encrypt repr(value), which
+                    # cannot be parsed back.
+                    value = str(value)
 
                 elif issubclass(type_, JSONType):
                     value = json.dumps(value)

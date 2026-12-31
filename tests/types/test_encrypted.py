@@ -1,6 +1,7 @@
 import random
 import string
 from datetime import date, datetime, time
+from decimal import Decimal
 
 import pytest
 import sqlalchemy as sa
@@ -105,6 +106,20 @@ def User(Base, encryption_engine, test_key, padding_mechanism):
             padding_mechanism)
         )
 
+        numeric = sa.Column(StringEncryptedType(
+            sa.Numeric,
+            test_key,
+            encryption_engine,
+            padding_mechanism)
+        )
+
+        float_ = sa.Column(StringEncryptedType(
+            sa.Float,
+            test_key,
+            encryption_engine,
+            padding_mechanism)
+        )
+
     return User
 
 
@@ -173,6 +188,11 @@ def accounts_num():
 
 
 @pytest.fixture
+def user_numeric():
+    return Decimal('1234567890.123456789000')
+
+
+@pytest.fixture
 def user(
     request,
     session,
@@ -185,6 +205,7 @@ def user(
     user_enum,
     user_json,
     user_datetime,
+    user_numeric,
     test_token,
     active,
     accounts_num
@@ -202,6 +223,8 @@ def user(
     user.access_token = test_token
     user.is_active = active
     user.accounts_num = accounts_num
+    user.numeric = user_numeric
+    user.float_ = Decimal('2.50')
     session.add(user)
     session.commit()
 
@@ -295,6 +318,12 @@ class EncryptedTypeTestCase:
 
     def test_json(self, user, user_json):
         assert user.json == user_json
+
+    def test_numeric(self, user, user_numeric):
+        assert str(user.numeric) == str(user_numeric)
+
+    def test_decimal_in_float_column(self, user):
+        assert user.float_ == 2.5
 
     def test_lookup_key(self, session, Team):
         # Add teams
