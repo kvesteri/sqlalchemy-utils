@@ -3,6 +3,11 @@ Changelog
 
 Here you can see the full list of changes between each SQLAlchemy-Utils release.
 
+Unreleased
+^^^^^^^^^^
+
+- Fix ``StringEncryptedType`` and ``EncryptedType`` encrypting ``Decimal`` values as ``Decimal('...')``, which made columns such as ``StringEncryptedType(sa.Numeric)`` raise on load.
+
 0.43.0 (2026-10-09)
 ^^^^^^^^^^^^^^^^^^^
 
