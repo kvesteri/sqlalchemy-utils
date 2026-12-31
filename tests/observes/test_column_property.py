@@ -130,3 +130,30 @@ class TestObservesForMultipleColumnsFiresOnlyOnce:
         order.unit_price = 100
         session.flush()
         assert order.call_count == 2
+
+
+class TestObservesDefinedInMixin:
+
+    @pytest.fixture
+    def Product(self, Base):
+        class PriceMixin:
+            price = sa.Column(sa.Integer)
+
+            @observes('price')
+            def product_price_observer(self, price):
+                self.price = price * 2
+
+        class Product(PriceMixin, Base):
+            __tablename__ = 'product'
+            id = sa.Column(sa.Integer, primary_key=True)
+        return Product
+
+    @pytest.fixture
+    def init_models(self, Product):
+        pass
+
+    def test_simple_insert(self, session, Product):
+        product = Product(price=100)
+        session.add(product)
+        session.flush()
+        assert product.price == 200
