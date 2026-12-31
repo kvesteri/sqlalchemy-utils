@@ -214,9 +214,17 @@ class PropertyObserver:
         Adds generator functions to generator_registry.
         """
 
-        for generator in class_.__dict__.values():
-            if hasattr(generator, '__observes__'):
-                self.generator_registry[class_].append(generator)
+        seen = set()
+        for base in class_.__mro__:
+            # Mapped base classes register their own observers when they get
+            # configured, so only mixins and the class itself are needed here.
+            is_own = base is class_ or sa.inspect(base, raiseerr=False) is None
+            for name, generator in base.__dict__.items():
+                if name in seen:
+                    continue
+                seen.add(name)
+                if is_own and hasattr(generator, '__observes__'):
+                    self.generator_registry[class_].append(generator)
 
     def gather_paths(self):
         for class_, generators in self.generator_registry.items():
