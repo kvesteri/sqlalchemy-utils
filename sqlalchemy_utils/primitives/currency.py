@@ -57,7 +57,7 @@ class Currency:
                 "'babel' package is required in order to use Currency class."
             )
         if isinstance(code, Currency):
-            self.code = code
+            self.code = code.code
         elif isinstance(code, str):
             self.validate(code)
             self.code = code
