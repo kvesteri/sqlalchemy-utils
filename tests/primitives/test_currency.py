@@ -15,7 +15,16 @@ class TestCurrency:
     def test_init(self):
         assert Currency('USD') == Currency(Currency('USD'))
 
-    def test_hashability(self):
+    def test_init_from_currency(self):
+            currency = Currency(Currency('USD'))
+            assert currency.code == 'USD'
+            assert str(currency) == 'USD'
+            assert repr(currency) == "Currency('USD')"
+            assert len({currency, Currency('USD')}) == 1
+            assert currency.name == 'US Dollar'
+            assert currency.symbol == '$'
+
+        def test_hashability(self):
         assert len({Currency('USD'), Currency('USD')}) == 1
 
     def test_invalid_currency_code(self):
